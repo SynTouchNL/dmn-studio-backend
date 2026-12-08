@@ -58,7 +58,7 @@ public class EnvironmentResource {
         return Response.noContent().build();
     }
 
-    @POST
+    @GET
     @Path("/{id}/connection-test")
     @RolesAllowed(ROLE_ADMIN)
     public ConnectionTestResultDTO testConnection(@PathParam("id") Long id) { return service.testConnection(id); }
