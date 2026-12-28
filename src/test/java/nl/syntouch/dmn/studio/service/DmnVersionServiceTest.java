@@ -6,6 +6,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.WebApplicationException;
 import nl.syntouch.dmn.studio.model.DMN;
 import nl.syntouch.dmn.studio.model.DMNVersion;
 import nl.syntouch.dmn.studio.model.Domain;
@@ -100,6 +101,22 @@ class DmnVersionServiceTest {
         when(dmnRepository.findByIdOptional(dmnId)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> dmnVersionService.addVersion(dmnId, versionDTO));
+    }
+
+    @Test
+    @DisplayName("Should reject a new version when another version is in concept or under review")
+    void addVersionRejectsNewVersionWhenOpenVersionExists() {
+        Long dmnId = 1L;
+        DMNVersionCreateDTO versionDTO = createVersionCreateDTO(dmnId, "createdBy");
+        when(dmnRepository.findByIdOptional(dmnId)).thenReturn(Optional.of(new DMN()));
+        when(dmnVersionRepository.getNextVersion(dmnId)).thenReturn(3L);
+        when(dmnVersionRepository.count("dmn.id = ?1 and status < 4", dmnId)).thenReturn(1L);
+
+        var exception = assertThrows(WebApplicationException.class, () -> dmnVersionService.addVersion(dmnId, versionDTO));
+
+        assertEquals(409, exception.getResponse().getStatus());
+        assertEquals("DMN already has a version in concept or under review", exception.getMessage());
+        verify(dmnVersionRepository, never()).persist(any(DMNVersion.class));
     }
 
     @Test
