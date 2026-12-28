@@ -5,6 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.WebApplicationException;
 import lombok.RequiredArgsConstructor;
 import nl.syntouch.dmn.studio.model.DMN;
 import nl.syntouch.dmn.studio.model.DMNVersion;
@@ -26,7 +27,10 @@ public class DmnVersionService {
 
     public DMNVersion addVersion(Long dmnId, DMNVersionCreateDTO versionDTO) {
         DMN dmn = dmnRepository.findByIdOptional(dmnId).orElseThrow(() -> new NotFoundException("DMN not found"));
+        // Read the number before the check: a version added in between is then either seen by the check or has the same key.
         Long nextVersion = dmnVersionRepository.getNextVersion(dmnId);
+        boolean hasOpenVersion = dmnVersionRepository.count("dmn.id = ?1 and status < 4", dmnId) > 0; // Concept or under review
+        if (hasOpenVersion) throw new WebApplicationException("DMN already has a version in concept or under review", 409);
 
         DMNVersion version = new DMNVersion();
         version.setVersion(nextVersion);
